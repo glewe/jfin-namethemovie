@@ -15,7 +15,10 @@
 <div class="wrap">
   <header>
     <h1>Name the Movie</h1>
-    <div id="state">Linking</div>
+    <div class="status">
+      <button id="endgame" type="button" hidden disabled>End game</button>
+      <div id="state">Linking</div>
+    </div>
   </header>
 
   <div id="uplink" role="status">
@@ -34,9 +37,33 @@
     <div id="err" class="err" role="alert"></div>
   </section>
 
+  <section id="players" class="panel" hidden>
+    <h2>Who is playing</h2>
+    <form id="names">
+      <input maxlength="20" placeholder="Player 1" aria-label="Player 1">
+      <input maxlength="20" placeholder="Player 2" aria-label="Player 2">
+      <input maxlength="20" placeholder="Player 3" aria-label="Player 3">
+      <input maxlength="20" placeholder="Player 4" aria-label="Player 4">
+      <button id="start">Start game</button>
+    </form>
+    <div id="nameerr" class="err" role="alert"></div>
+  </section>
+
+  <section id="results" hidden>
+    <p id="winner" role="status"></p>
+    <ol id="cards"></ol>
+    <div class="actions">
+      <button id="continue" type="button">Continue game</button>
+      <button id="newgame" type="button">New game</button>
+    </div>
+  </section>
+
   <main id="game" hidden>
     <section class="panel feed">
-      <h2>Visual feed</h2>
+      <div class="feedhead">
+        <h2>Visual feed</h2>
+        <div id="turn" role="status"></div>
+      </div>
       <div class="screen">
         <div id="frame"></div>
         <div id="veil">Acquiring signal</div>
@@ -54,6 +81,10 @@
       <dl>
         <div><dt>Score</dt><dd id="score"></dd></div>
         <div><dt>Streak</dt><dd id="streak"></dd></div>
+      </dl>
+      <h3>Ranking</h3>
+      <ol id="ranking"></ol>
+      <dl>
         <div><dt>Movies in pool</dt><dd id="count"></dd></div>
         <div><dt>Years</dt><dd id="years"></dd></div>
       </dl>
@@ -63,7 +94,7 @@
       <h2>Identify target</h2>
       <div id="choices"></div>
       <div class="result">
-        <div id="fb" role="status">Keys 1–6 answer, Enter loads the next movie.</div>
+        <div id="fb" role="status">Keys 1–6 answer, Enter continues.</div>
         <button id="next" hidden>Next movie</button>
       </div>
     </section>
@@ -73,7 +104,8 @@
 <script>
 const $ = id => document.getElementById(id);
 const DEV = 'name-the-movie-' + Math.random().toString(36).slice(2, 10);
-let base, tok, uid, pool = [], score = 0, total = 0, streak = 0, roundNo = 0, answered = false;
+let base, tok, uid, pool = [], players = [], turn = 0, roundNo = 0, answered = false;
+const STORE = 'name-the-movie-players';
 
 function hdr() {
   return 'MediaBrowser Client="Name the Movie", Device="Browser", DeviceId="' + DEV + '", Version="1.0.0"' + (tok ? ', Token="' + tok + '"' : '');
@@ -99,12 +131,42 @@ function shuffle(a) {
   return a;
 }
 
-// One of the three screens: 'uplink', 'setup' or 'game'
+// One of the five screens: 'uplink', 'setup', 'players', 'game' or 'results'
 function show(screen) {
-  for (const id of ['uplink', 'setup', 'game']) $(id).hidden = id !== screen;
+  for (const id of ['uplink', 'setup', 'players', 'game', 'results']) $(id).hidden = id !== screen;
+  $('endgame').hidden = screen !== 'game';
   $('state').className = screen;
-  $('state').textContent = { uplink: 'Linking', setup: 'Offline', game: 'Online' }[screen];
+  $('state').textContent = { uplink: 'Linking', setup: 'Offline', players: 'Online', game: 'Online', results: 'Online' }[screen];
 }
+
+// The name fields, filled with the names used last in this browser
+function showPlayers() {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(STORE)) || []; } catch (e) { /* no storage, start empty */ }
+  [...$('names').querySelectorAll('input')].forEach((input, i) => { input.value = saved[i] || ''; });
+  $('nameerr').textContent = '';
+  show('players');
+  $('names').querySelector('input').focus();
+}
+
+$('names').onsubmit = e => {
+  e.preventDefault();
+  const names = [...$('names').querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean);
+  const unique = new Set(names.map(n => n.toLowerCase()));
+  $('nameerr').textContent = !names.length ? 'Enter at least one name.' : unique.size < names.length ? 'Each name can only be used once.' : '';
+  if ($('nameerr').textContent) return;
+  try { localStorage.setItem(STORE, JSON.stringify(names)); } catch (err) { /* names are just not remembered */ }
+  players = names.map(name => ({ name, correct: 0, total: 0, streak: 0, best: 0 }));
+  turn = 0;
+  $('turn').textContent = '';
+  show('game');
+  round();
+};
+
+$('newgame').onclick = showPlayers;
+$('endgame').onclick = showResults;
+// The game screen is untouched, so the same movie and player are still there
+$('continue').onclick = () => show('game');
 
 $('login').onsubmit = async e => {
   e.preventDefault();
@@ -122,20 +184,91 @@ $('login').onsubmit = async e => {
     const years = pool.map(m => m.ProductionYear).filter(Boolean);
     $('count').textContent = pool.length;
     $('years').textContent = years.length ? Math.min(...years) + '–' + Math.max(...years) : '–';
-    show('game');
-    round();
+    showPlayers();
   } catch (err) {
     $('err').textContent = err.message;
     show('setup');
   }
 };
 
+const percent = p => p.total ? Math.round(p.correct / p.total * 100) : 0;
+
 function stats() {
-  const rate = total ? Math.round(score / total * 100) : 0;
-  $('score').textContent = score + ' / ' + total;
-  $('streak').textContent = streak;
-  $('rate').textContent = total ? rate + '%' : '–';
-  $('arc').style.strokeDashoffset = 100 - rate;
+  const p = players[turn];
+  $('score').textContent = p.correct + ' / ' + p.total;
+  $('streak').textContent = p.streak;
+  $('rate').textContent = p.total ? percent(p) + '%' : '–';
+  $('arc').style.strokeDashoffset = 100 - percent(p);
+  $('endgame').disabled = !players.some(x => x.total);
+  ranking();
+}
+
+// Best first: hit rate, then correct answers, then the order of entry (sort is stable).
+// Players without a turn yet are at the bottom.
+const rate = p => p.total ? p.correct / p.total : -1;
+const compare = (a, b) => rate(b) - rate(a) || b.correct - a.correct;
+const standings = () => [...players].sort(compare);
+
+function ranking() {
+  const list = $('ranking');
+  list.textContent = '';
+  for (const p of standings()) {
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    const value = document.createElement('span');
+    const bar = document.createElement('i');
+    const fill = document.createElement('b');
+    name.textContent = p.name;
+    value.textContent = p.total ? percent(p) + '% · ' + p.correct + '/' + p.total : '–';
+    fill.style.width = percent(p) + '%';
+    bar.appendChild(fill);
+    if (p === players[turn]) li.className = 'current';
+    li.append(name, value, bar);
+    list.appendChild(li);
+  }
+}
+
+// One card per player, best first. Players with equal results share a position and the win.
+function showResults() {
+  const sorted = standings();
+  const winners = players.length > 1 ? sorted.filter(p => !compare(p, sorted[0])) : [];
+  const names = winners.map(p => p.name);
+  $('winner').textContent = !names.length ? 'Results'
+    : names.length === 1 ? names[0] + ' wins'
+    : 'Draw: ' + names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
+
+  const list = $('cards');
+  list.textContent = '';
+  for (const p of sorted) {
+    const add = (parent, tag, text, cls = '') => {
+      const el = parent.appendChild(document.createElement(tag));
+      el.textContent = text;
+      el.className = cls;
+      return el;
+    };
+    const card = add(list, 'li', '', winners.includes(p) ? 'panel winner' : 'panel');
+    add(card, 'div', p.total ? '#' + (sorted.findIndex(x => !compare(x, p)) + 1) : '–', 'place');
+    add(card, 'h2', p.name);
+    add(card, 'div', p.total ? percent(p) + '%' : '–', 'big');
+    const dl = add(card, 'dl', '');
+    for (const [label, value] of [['Correct', p.correct + ' / ' + p.total], ['Longest streak', p.best]]) {
+      const row = add(dl, 'div', '');
+      add(row, 'dt', label);
+      add(row, 'dd', value);
+    }
+  }
+  show('results');
+  $('continue').focus();
+}
+
+// Announces whose turn it is, with an animation when that changes
+function announce() {
+  const el = $('turn'), text = players[turn].name + "'s turn";
+  if (el.textContent === text) return;
+  el.textContent = text;
+  el.className = '';
+  void el.offsetWidth; // restarts the animation
+  el.className = 'change';
 }
 
 function round() {
@@ -146,6 +279,7 @@ function round() {
   $('next').hidden = true;
   $('veil').className = '';
   $('veil').textContent = 'Acquiring signal';
+  announce();
   stats();
 
   const cur = pool[Math.floor(Math.random() * pool.length)];
@@ -194,9 +328,12 @@ function round() {
 
 function answer(correct, cur, button) {
   if (answered) return;
-  answered = true; total++;
-  if (correct) score++;
-  streak = correct ? streak + 1 : 0;
+  answered = true;
+  const p = players[turn];
+  p.total++;
+  if (correct) p.correct++;
+  p.streak = correct ? p.streak + 1 : 0;
+  p.best = Math.max(p.best, p.streak);
   for (const b of $('choices').children) {
     b.disabled = true;
     if (b.dataset.id === cur.Id) b.classList.add('right');
@@ -206,18 +343,25 @@ function answer(correct, cur, button) {
   fb.textContent = correct ? 'Correct!' : 'Wrong. The answer was: ' + cur.Name + (cur.ProductionYear ? ' (' + cur.ProductionYear + ')' : '');
   fb.className = correct ? 'good' : 'bad';
   stats();
+  $('next').textContent = players.length > 1 ? 'Next: ' + players[(turn + 1) % players.length].name : 'Next movie';
   $('next').hidden = false;
 }
 
-$('next').onclick = round;
+// Hands over to the next player, one movie per turn
+function next() {
+  turn = (turn + 1) % players.length;
+  round();
+}
+
+$('next').onclick = next;
 
 document.addEventListener('keydown', e => {
   if ($('game').hidden || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
   if (e.key >= '1' && e.key <= '6') {
     $('choices').children[e.key - 1]?.click();
-  } else if (e.key === 'Enter' && answered) {
+  } else if (e.key === 'Enter' && answered && e.target !== $('endgame')) {
     e.preventDefault(); // otherwise a focused Next button would skip a round
-    round();
+    next();
   }
 });
 

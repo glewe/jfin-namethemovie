@@ -65,8 +65,11 @@ body {
 
 header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--bh-line); padding-bottom: 0.6rem; margin-bottom: 1rem; }
 h1 { margin: 0; font: 400 1.5rem var(--bh-title); letter-spacing: 0.22em; text-transform: uppercase; text-shadow: 0 0 12px rgba(var(--bh-cyan), 0.5); }
+.status { display: flex; align-items: center; gap: 1.2rem; }
+#endgame { padding: 0.3rem 0.8rem; text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.85rem; }
+#endgame:disabled { opacity: 0.4; }
 #state { color: rgb(var(--bh-amber)); letter-spacing: 0.2em; text-transform: uppercase; }
-#state.game { color: rgb(var(--bh-teal)); }
+#state.game, #state.players, #state.results { color: rgb(var(--bh-teal)); }
 #state.setup { color: rgb(var(--bh-red)); }
 
 /* Panel with corner brackets */
@@ -114,6 +117,26 @@ input:focus-visible, button:focus-visible { outline: 2px solid rgb(var(--bh-cyan
 .err { color: rgb(var(--bh-red)); white-space: pre-wrap; overflow-wrap: anywhere; }
 .err:not(:empty) { margin-top: 0.8rem; }
 
+/* ---- Players ---- */
+#players { max-width: 28rem; margin: 12vh auto 0; }
+#names { display: grid; gap: 0.6rem; }
+#start { border-color: rgb(var(--bh-cyan)); text-transform: uppercase; letter-spacing: 0.14em; }
+
+/* ---- Results ---- */
+#results { margin-top: 8vh; text-align: center; }
+#winner { margin: 0 0 2rem; font: 400 2.2rem var(--bh-title); letter-spacing: 0.14em; text-transform: uppercase; color: rgb(var(--bh-amber)); overflow-wrap: anywhere; }
+#cards { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1rem; }
+#cards li { width: 17rem; }
+#cards li.winner { --accent: var(--bh-amber); width: 20rem; padding-block: 2rem; box-shadow: 0 0 2rem rgba(var(--bh-amber), 0.25); animation: winner 0.8s ease-out 0.2s backwards; }
+#cards h2 { border: 0; padding: 0; overflow-wrap: anywhere; }
+#cards .place { font: 400 1.2rem var(--bh-title); color: rgb(var(--accent)); margin-bottom: 0.5rem; }
+#cards .big { font-size: 3rem; font-weight: 300; margin-bottom: 0.6rem; }
+#cards .winner .big { font-size: 4rem; color: rgb(var(--bh-amber)); }
+#cards dl { text-align: left; }
+.actions { display: flex; justify-content: center; gap: 1rem; margin-top: 2rem; }
+.actions button { text-transform: uppercase; letter-spacing: 0.14em; }
+#newgame { border-color: rgb(var(--bh-cyan)); }
+
 /* ---- Game ---- */
 #game { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1rem; align-items: stretch; }
 .feed { grid-column: 1; }
@@ -121,9 +144,14 @@ input:focus-visible, button:focus-visible { outline: 2px solid rgb(var(--bh-cyan
 .targets { grid-column: 1 / -1; animation-delay: 0.2s; }
 
 /* The height limit keeps still, choices and button on one screen */
-.screen { position: relative; display: grid; place-items: center; margin: 0 auto; width: min(100%, calc((100vh - 27rem) * 16 / 9)); min-width: min(100%, 24rem); aspect-ratio: 16 / 9; }
+.screen { position: relative; display: grid; place-items: center; margin: 0 auto; width: min(100%, calc((100vh - 28rem) * 16 / 9)); min-width: min(100%, 24rem); aspect-ratio: 16 / 9; }
 /* Fits any still into the 16:9 box, so the buttons below never move */
 #frame { width: min(100%, calc(var(--ratio, 1.778) * 56.25%)); background-color: #000; background-repeat: no-repeat; }
+
+.feedhead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.3rem 1rem; margin-bottom: 0.7rem; }
+.feedhead h2 { margin: 0; }
+#turn { font: 400 1.5rem var(--bh-title); letter-spacing: 0.14em; text-transform: uppercase; color: rgb(var(--bh-amber)); overflow-wrap: anywhere; }
+#turn.change { animation: handover 0.6s ease-out; }
 
 /* Covers the still while it loads, then wipes away and leaves nothing behind */
 #veil { position: absolute; inset: 0; display: grid; place-items: center; background: #030a12; letter-spacing: 0.25em; text-transform: uppercase; color: var(--bh-ice); }
@@ -134,12 +162,22 @@ dl { margin: 0; display: grid; gap: 0.55rem; }
 dl div { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--bh-line); padding-bottom: 0.2rem; }
 dt { color: var(--bh-grey); text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.85rem; }
 dd { margin: 0; font-size: 1.35rem; font-weight: 300; color: var(--bh-ice); }
-.gauge { display: block; width: 10rem; height: 10rem; margin: 0 auto 0.8rem; }
+.gauge { display: block; width: 8.5rem; height: 8.5rem; margin: 0 auto 0.6rem; }
 .gauge circle { fill: none; stroke-width: 7; }
 .gauge .track { stroke: var(--bh-line); stroke-dasharray: 3 2; }
 #arc { stroke: rgb(var(--bh-teal)); transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset 0.6s ease; }
 .gauge text { fill: var(--bh-white); text-anchor: middle; font-size: 24px; font-weight: 300; }
 .gauge .cap { fill: var(--bh-grey); font-size: 9px; letter-spacing: 2px; }
+
+h3 { margin: 0.9rem 0 0.4rem; color: var(--bh-grey); font-weight: 400; font-size: 0.85rem; letter-spacing: 0.1em; text-transform: uppercase; }
+#ranking { list-style: none; counter-reset: rank; margin: 0 0 0.9rem; padding: 0; display: grid; gap: 0.45rem; }
+#ranking li { counter-increment: rank; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.6rem; color: var(--bh-ice); }
+#ranking span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ranking span:first-child::before { content: counter(rank) ". "; color: var(--bh-grey); }
+#ranking i { grid-column: 1 / -1; height: 0.45rem; background: rgba(var(--bh-cyan), 0.1); }
+#ranking b { display: block; height: 100%; background: rgb(var(--bh-cyan)); }
+#ranking .current { color: rgb(var(--bh-amber)); }
+#ranking .current b { background: rgb(var(--bh-amber)); }
 
 #choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
 #choices button { display: flex; align-items: center; gap: 0.8rem; text-align: left; min-height: 3.4rem; }
@@ -161,6 +199,8 @@ dd { margin: 0; font-size: 1.35rem; font-weight: 300; color: var(--bh-ice); }
 @keyframes pulse { 50% { opacity: 0.45; } }
 @keyframes reveal { from { clip-path: inset(0); } to { clip-path: inset(100% 0 0 0); visibility: hidden; } }
 @keyframes flash { from { box-shadow: 0 0 1.6rem rgb(var(--bh-teal)); } }
+@keyframes handover { from { opacity: 0; transform: translateX(1.5rem); text-shadow: 0 0 1.2rem rgb(var(--bh-amber)); } }
+@keyframes winner { from { opacity: 0; transform: scale(0.85); box-shadow: 0 0 3rem rgb(var(--bh-amber)); } }
 @keyframes shake { 25% { transform: translateX(-0.4rem); } 75% { transform: translateX(0.4rem); } }
 
 @media (prefers-reduced-motion: reduce) {
