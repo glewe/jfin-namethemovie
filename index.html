@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Film raten</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #161616; color: #eee; margin: 0; padding: 24px; }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 16px; }
+  input, button { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #444; background: #222; color: #eee; }
+  button { cursor: pointer; }
+  button:hover { background: #2c2c2c; }
+  .stack { display: grid; gap: 8px; }
+  #frame { width: 100%; border-radius: 8px; background-color: #000; background-repeat: no-repeat; }
+  #choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-top: 12px; }
+  #choices button { text-align: left; }
+  .muted { color: #aaa; font-size: 14px; }
+  .err { color: #f08080; font-size: 14px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Film raten</h1>
+
+  <div id="setup" class="stack">
+    <input id="url" placeholder="Server-Adresse, z. B. http://192.168.1.10:8096">
+    <input id="user" placeholder="Benutzername">
+    <input id="pw" type="password" placeholder="Passwort">
+    <button id="connect">Verbinden</button>
+    <div id="err" class="err"></div>
+  </div>
+
+  <div id="game" style="display:none">
+    <div id="score" class="muted" style="margin-bottom:8px"></div>
+    <div id="frame"></div>
+    <div id="choices"></div>
+    <div id="fb" style="font-size:15px; margin-top:12px; min-height:22px"></div>
+    <button id="next" style="display:none; margin-top:8px">Nächster Film</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const DEV = 'film-raten-' + Math.random().toString(36).slice(2, 10);
+let base, tok, uid, pool = [], score = 0, total = 0, answered = false;
+
+function hdr() {
+  return 'MediaBrowser Client="Film Raten", Device="Browser", DeviceId="' + DEV + '", Version="1.0.0"' + (tok ? ', Token="' + tok + '"' : '');
+}
+
+async function api(path, opts = {}) {
+  let r;
+  try {
+    r = await fetch(base + path, { ...opts, headers: { 'Content-Type': 'application/json', 'Authorization': hdr(), 'X-Emby-Authorization': hdr() } });
+  } catch (e) {
+    throw new Error('Keine Verbindung zu ' + base + ' möglich. Prüfe die Adresse (mit http:// und Port 8096) und ob der Server läuft. Details: ' + e.message);
+  }
+  if (!r.ok) {
+    let body = '';
+    try { body = (await r.text()).slice(0, 300); } catch (e) { body = ''; }
+    throw new Error('Server antwortet mit ' + r.status + ' (' + path.split('?')[0] + ').' + (body ? ' Antwort: ' + body : ''));
+  }
+  return r.json();
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+$('connect').onclick = async () => {
+  $('err').textContent = '';
+  try {
+    base = $('url').value.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//.test(base)) throw new Error('Die Adresse muss mit http:// oder https:// beginnen.');
+    const a = await api('/Users/AuthenticateByName', { method: 'POST', body: JSON.stringify({ Username: $('user').value, Pw: $('pw').value }) });
+    tok = a.AccessToken; uid = a.User.Id;
+    const r = await api('/Users/' + uid + '/Items?IncludeItemTypes=Movie&Recursive=true&Fields=Trickplay,ProductionYear');
+    pool = r.Items.filter(m => m.Trickplay && Object.keys(m.Trickplay).length);
+    if (pool.length < 6) throw new Error('Mindestens 6 Filme mit Trickplay-Vorschaubildern werden benötigt. Gefunden: ' + pool.length + '. Aktiviere Trickplay im Jellyfin-Dashboard und warte, bis die Bilder erzeugt sind.');
+    $('setup').style.display = 'none';
+    $('game').style.display = 'block';
+    round();
+  } catch (e) {
+    $('err').textContent = e.message;
+  }
+};
+
+function round() {
+  answered = false;
+  $('fb').textContent = '';
+  $('next').style.display = 'none';
+  $('score').textContent = 'Punkte: ' + score + ' von ' + total;
+
+  const cur = pool[Math.floor(Math.random() * pool.length)];
+  const msid = Object.keys(cur.Trickplay)[0];
+  const widths = cur.Trickplay[msid];
+  const w = Object.keys(widths)[0];
+  const info = widths[w];
+  const perSheet = info.TileWidth * info.TileHeight;
+  const t = Math.floor(info.ThumbnailCount * (0.1 + Math.random() * 0.8));
+  const sheet = Math.floor(t / perSheet);
+  const idx = t % perSheet;
+  const col = idx % info.TileWidth, row = Math.floor(idx / info.TileWidth);
+
+  const frame = $('frame');
+  frame.style.aspectRatio = info.Width + ' / ' + info.Height;
+  const src = base + '/Videos/' + cur.Id + '/Trickplay/' + w + '/' + sheet + '.jpg?mediaSourceId=' + encodeURIComponent(msid) + '&ApiKey=' + encodeURIComponent(tok);
+  const probe = new Image();
+  probe.onerror = () => {
+    if (frame.style.backgroundImage.includes(src)) $('fb').textContent = 'Das Vorschaubild konnte nicht geladen werden.';
+  };
+  probe.src = src;
+  frame.style.backgroundImage = 'url("' + src + '")';
+  frame.style.backgroundSize = (info.TileWidth * 100) + '% ' + (info.TileHeight * 100) + '%';
+  frame.style.backgroundPosition = (info.TileWidth > 1 ? col / (info.TileWidth - 1) * 100 : 0) + '% ' + (info.TileHeight > 1 ? row / (info.TileHeight - 1) * 100 : 0) + '%';
+
+  const others = shuffle(pool.filter(m => m.Id !== cur.Id)).slice(0, 5);
+  const box = $('choices');
+  box.textContent = '';
+  shuffle([cur, ...others]).forEach(m => {
+    const b = document.createElement('button');
+    b.textContent = (m.Name || '') + (m.ProductionYear ? ' (' + m.ProductionYear + ')' : '');
+    b.onclick = () => answer(m === cur, cur, b);
+    box.appendChild(b);
+  });
+}
+
+function answer(correct, cur) {
+  if (answered) return;
+  answered = true; total++;
+  if (correct) score++;
+  const fb = $('fb');
+  fb.textContent = correct ? 'Richtig!' : 'Leider falsch. Gesucht war: ' + cur.Name + (cur.ProductionYear ? ' (' + cur.ProductionYear + ')' : '');
+  fb.style.color = correct ? '#7fd17f' : '#f08080';
+  $('score').textContent = 'Punkte: ' + score + ' von ' + total;
+  $('next').style.display = 'inline-block';
+}
+
+$('next').onclick = round;
+
+// Login from .env. A web server (e.g. on a NAS) delivers the file itself, serve.py delivers it as env.json.
+async function loadLogin() {
+  try {
+    const j = await fetch('env.json', { cache: 'no-store' });
+    if (j.ok) return await j.json();
+  } catch (e) { /* no env.json, try .env */ }
+
+  const r = await fetch('.env', { cache: 'no-store' });
+  if (!r.ok) throw new Error('.env: HTTP ' + r.status);
+  const env = {};
+  for (const line of (await r.text()).split('\n')) {
+    const m = line.match(/^\s*(\w+)\s*=(.*)$/);
+    if (m) env[m[1]] = m[2].trim().replace(/^(["'])(.*)\1$/, '$2');
+  }
+  return { url: env.JELLYFIN_URL || '', user: env.JELLYFIN_USER || '', pw: env.JELLYFIN_PASSWORD || '' };
+}
+
+loadLogin()
+  .then(env => {
+    $('url').value = env.url;
+    $('user').value = env.user;
+    $('pw').value = env.pw;
+    if (env.url && env.user) $('connect').click();
+  })
+  .catch(e => {
+    $('err').textContent = 'Anmeldedaten aus .env konnten nicht geladen werden (' + e.message + ').';
+  });
+</script>
+</body>
+</html>
