@@ -1,0 +1,10 @@
+{
+  "name": "jfin-namethemovie",
+  "private": true,
+  "scripts": {
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "devDependencies": {
+    "ssh2-sftp-client": "^13.0.1"
+  }
+}

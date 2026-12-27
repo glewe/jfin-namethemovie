@@ -42,6 +42,7 @@ testem.log
 .gradle
 /.cache
 /_docs
+/_deploy
 
 # e2e
 /e2e/*.js
