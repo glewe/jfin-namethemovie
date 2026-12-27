@@ -1,0 +1,170 @@
+/* Bluehound theme for Name the Movie. Colours and fonts follow jfin-bluehound. */
+@font-face { font-family: "BH Michroma"; src: url("assets/fonts/Michroma-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "BH Saira"; src: url("assets/fonts/SairaSemiCondensed-Light.ttf") format("truetype"); font-weight: 100 300; font-display: swap; }
+@font-face { font-family: "BH Saira"; src: url("assets/fonts/SairaSemiCondensed-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "BH Saira"; src: url("assets/fonts/SairaSemiCondensed-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "BH Saira"; src: url("assets/fonts/SairaSemiCondensed-SemiBold.ttf") format("truetype"); font-weight: 600 900; font-display: swap; }
+
+:root {
+  --bh-cyan: 64, 214, 236;
+  --bh-teal: 52, 212, 184;
+  --bh-amber: 240, 178, 72;
+  --bh-red: 240, 74, 74;
+  --bh-white: #ecf4fa;
+  --bh-ice: #b0e4f6;
+  --bh-grey: #8aa0b2;
+  --bh-void: #02060c;
+  --bh-panel: rgba(5, 15, 25, 0.86);
+  --bh-line: rgba(var(--bh-cyan), 0.22);
+  --bh-title: "BH Michroma", "BH Saira", sans-serif;
+  /* Scales the whole page with the screen: 16px at 1920x1080 */
+  font-size: max(14px, min(1.48vh, 0.84vw));
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font: 1.05rem/1.4 "BH Saira", system-ui, sans-serif;
+  color: var(--bh-white);
+  background: var(--bh-void);
+}
+
+/* ---- Background: glow, grid, rings, ambient scan line ---- */
+.backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.backdrop {
+  background:
+    repeating-linear-gradient(0deg, rgba(var(--bh-cyan), 0.045) 0 1px, transparent 1px 3rem),
+    repeating-linear-gradient(90deg, rgba(var(--bh-cyan), 0.045) 0 1px, transparent 1px 3rem),
+    radial-gradient(ellipse at 20% 0%, rgba(var(--bh-cyan), 0.16), transparent 55%),
+    radial-gradient(ellipse at 90% 100%, rgba(96, 152, 240, 0.14), transparent 55%),
+    var(--bh-void);
+}
+.backdrop::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 8rem;
+  background: linear-gradient(transparent, rgba(var(--bh-cyan), 0.07), transparent);
+  transform: translateY(-100%);
+  animation: sweep 14s linear infinite;
+}
+.backdrop svg { position: absolute; width: 70vh; height: 70vh; opacity: 0.3; }
+.backdrop svg:first-child { left: -30vh; bottom: -25vh; }
+.backdrop svg:last-child { right: -28vh; top: -22vh; }
+
+.rings { fill: none; stroke: rgb(var(--bh-cyan)); }
+.rings circle { transform-origin: center; animation: spin 40s linear infinite; }
+.rings circle:nth-child(2) { animation-duration: 26s; animation-direction: reverse; }
+.rings circle:nth-child(3) { animation-duration: 18s; }
+
+/* ---- Layout ---- */
+.wrap { max-width: 92rem; margin: 0 auto; padding: 1.25rem 1.5rem; }
+
+header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--bh-line); padding-bottom: 0.6rem; margin-bottom: 1rem; }
+h1 { margin: 0; font: 400 1.5rem var(--bh-title); letter-spacing: 0.22em; text-transform: uppercase; text-shadow: 0 0 12px rgba(var(--bh-cyan), 0.5); }
+#state { color: rgb(var(--bh-amber)); letter-spacing: 0.2em; text-transform: uppercase; }
+#state.game { color: rgb(var(--bh-teal)); }
+#state.setup { color: rgb(var(--bh-red)); }
+
+/* Panel with corner brackets */
+.panel {
+  --accent: var(--bh-cyan);
+  --b: rgb(var(--accent));
+  position: relative;
+  border: 1px solid rgba(var(--accent), 0.22);
+  padding: 0.9rem 1rem 1rem;
+  background:
+    linear-gradient(var(--b), var(--b)) left top / 1.1rem 2px,
+    linear-gradient(var(--b), var(--b)) left top / 2px 1.1rem,
+    linear-gradient(var(--b), var(--b)) right top / 1.1rem 2px,
+    linear-gradient(var(--b), var(--b)) right top / 2px 1.1rem,
+    linear-gradient(var(--b), var(--b)) left bottom / 1.1rem 2px,
+    linear-gradient(var(--b), var(--b)) left bottom / 2px 1.1rem,
+    linear-gradient(var(--b), var(--b)) right bottom / 1.1rem 2px,
+    linear-gradient(var(--b), var(--b)) right bottom / 2px 1.1rem,
+    var(--bh-panel);
+  background-repeat: no-repeat;
+  animation: boot 0.5s ease-out backwards;
+}
+h2 { margin: 0 0 0.7rem; padding-left: 0.7rem; border-left: 4px solid rgb(var(--accent)); font: 400 0.85rem var(--bh-title); letter-spacing: 0.2em; text-transform: uppercase; }
+
+/* ---- Controls ---- */
+input, button {
+  font: inherit;
+  color: var(--bh-white);
+  background: rgba(var(--bh-cyan), 0.07);
+  border: 1px solid var(--bh-line);
+  border-radius: 2px;
+  padding: 0.6rem 0.9rem;
+}
+button { cursor: pointer; transition: background 0.15s, border-color 0.15s, box-shadow 0.15s; }
+button:hover:enabled { background: rgba(var(--bh-cyan), 0.16); border-color: rgb(var(--bh-cyan)); box-shadow: 0 0 12px rgba(var(--bh-cyan), 0.28); }
+button:disabled { cursor: default; }
+input:focus-visible, button:focus-visible { outline: 2px solid rgb(var(--bh-cyan)); outline-offset: 2px; }
+
+/* ---- Uplink and login ---- */
+#uplink, #setup { max-width: 28rem; margin: 12vh auto 0; }
+#uplink { text-align: center; }
+#uplink svg { width: 11rem; height: 11rem; display: block; margin: 0 auto 1rem; }
+#uplink p { margin: 0; letter-spacing: 0.2em; text-transform: uppercase; color: var(--bh-ice); animation: pulse 1.4s ease-in-out infinite; }
+#setup form { display: grid; gap: 0.6rem; }
+.err { color: rgb(var(--bh-red)); white-space: pre-wrap; overflow-wrap: anywhere; }
+.err:not(:empty) { margin-top: 0.8rem; }
+
+/* ---- Game ---- */
+#game { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1rem; align-items: stretch; }
+.feed { grid-column: 1; }
+.telemetry { grid-column: 2; animation-delay: 0.1s; }
+.targets { grid-column: 1 / -1; animation-delay: 0.2s; }
+
+/* The height limit keeps still, choices and button on one screen */
+.screen { position: relative; display: grid; place-items: center; margin: 0 auto; width: min(100%, calc((100vh - 27rem) * 16 / 9)); min-width: min(100%, 24rem); aspect-ratio: 16 / 9; }
+/* Fits any still into the 16:9 box, so the buttons below never move */
+#frame { width: min(100%, calc(var(--ratio, 1.778) * 56.25%)); background-color: #000; background-repeat: no-repeat; }
+
+/* Covers the still while it loads, then wipes away and leaves nothing behind */
+#veil { position: absolute; inset: 0; display: grid; place-items: center; background: #030a12; letter-spacing: 0.25em; text-transform: uppercase; color: var(--bh-ice); }
+#veil.reveal { animation: reveal 0.7s ease-in forwards; background: repeating-linear-gradient(0deg, #030a12 0 3px, #0a2433 3px 5px); border-top: 2px solid rgb(var(--bh-cyan)); }
+#veil.off { display: none; }
+
+dl { margin: 0; display: grid; gap: 0.55rem; }
+dl div { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--bh-line); padding-bottom: 0.2rem; }
+dt { color: var(--bh-grey); text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.85rem; }
+dd { margin: 0; font-size: 1.35rem; font-weight: 300; color: var(--bh-ice); }
+.gauge { display: block; width: 10rem; height: 10rem; margin: 0 auto 0.8rem; }
+.gauge circle { fill: none; stroke-width: 7; }
+.gauge .track { stroke: var(--bh-line); stroke-dasharray: 3 2; }
+#arc { stroke: rgb(var(--bh-teal)); transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset 0.6s ease; }
+.gauge text { fill: var(--bh-white); text-anchor: middle; font-size: 24px; font-weight: 300; }
+.gauge .cap { fill: var(--bh-grey); font-size: 9px; letter-spacing: 2px; }
+
+#choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+#choices button { display: flex; align-items: center; gap: 0.8rem; text-align: left; min-height: 3.4rem; }
+#choices kbd { flex: none; font: 0.75rem var(--bh-title); color: rgb(var(--bh-cyan)); border: 1px solid var(--bh-line); padding: 0.2rem 0.45rem; }
+#choices button:disabled { color: var(--bh-grey); }
+#choices button.right { color: var(--bh-white); border-color: rgb(var(--bh-teal)); background: rgba(var(--bh-teal), 0.22); animation: flash 0.6s ease-out; }
+#choices button.wrong { color: var(--bh-white); border-color: rgb(var(--bh-red)); background: rgba(var(--bh-red), 0.2); animation: shake 0.35s; }
+#choices button.right::after { content: "✓"; margin-left: auto; }
+#choices button.wrong::after { content: "✕"; margin-left: auto; }
+
+.result { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; margin-top: 0.7rem; }
+#fb.good { color: rgb(var(--bh-teal)); }
+#fb.bad { color: rgb(var(--bh-red)); }
+#next { border-color: rgb(var(--bh-cyan)); text-transform: uppercase; letter-spacing: 0.14em; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes sweep { to { transform: translateY(100vh); } }
+@keyframes boot { from { opacity: 0; transform: translateY(0.6rem); } }
+@keyframes pulse { 50% { opacity: 0.45; } }
+@keyframes reveal { from { clip-path: inset(0); } to { clip-path: inset(100% 0 0 0); visibility: hidden; } }
+@keyframes flash { from { box-shadow: 0 0 1.6rem rgb(var(--bh-teal)); } }
+@keyframes shake { 25% { transform: translateX(-0.4rem); } 75% { transform: translateX(0.4rem); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .backdrop::after { display: none; }
+  #veil.reveal { display: none; }
+}

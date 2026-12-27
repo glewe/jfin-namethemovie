@@ -5,6 +5,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 PORT = 8000
+# Only these files are served, so .env stays private.
+STATIC = {"/theme.css": "text/css; charset=utf-8"}
+STATIC.update({f"/assets/fonts/{f.name}": "font/ttf" for f in (ROOT / "assets/fonts").glob("*.ttf")})
 HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}
 
 
@@ -31,6 +34,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path in ("/", "/index.html"):
             self.reply("text/html; charset=utf-8", (ROOT / "index.html").read_bytes())
+        elif path in STATIC:
+            self.reply(STATIC[path], (ROOT / path[1:]).read_bytes())
         elif path == "/env.json":
             env = read_env()
             login = {

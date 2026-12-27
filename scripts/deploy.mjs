@@ -1,14 +1,14 @@
 // Uploads the site to the NAS over SFTP. Settings: _deploy/.env.local
 // Usage: npm run deploy            (upload)
 //        npm run deploy -- --dry-run  (connect and show what would be uploaded)
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Client from 'ssh2-sftp-client';
 
 // .env holds the Jellyfin login, which the page reads from the web server.
-const FILES = ['index.html', '.env'];
 const local = name => fileURLToPath(new URL('../' + name, import.meta.url));
+const FILES = ['index.html', 'theme.css', '.env', ...readdirSync(local('assets/fonts')).map(f => 'assets/fonts/' + f)];
 
 // "#" starts a comment only after whitespace, so passwords may contain it.
 function readEnv(file) {
@@ -39,14 +39,16 @@ async function main() {
       username: env.DEPLOY_USER,
       password: env.DEPLOY_PASS,
     });
-    const exists = await sftp.exists(dir);
     if (dryRun) {
-      const present = exists ? (await sftp.list(dir)).map(f => f.name) : [];
-      console.log(`Remote folder ${dir}: ${exists ? present.join(', ') || '(empty)' : '(does not exist yet)'}`);
-      for (const name of FILES) console.log(`Would ${present.includes(name) ? 'overwrite' : 'create'}: ${name}`);
+      console.log(`Remote folder: ${dir}`);
+      for (const name of FILES) {
+        console.log(`Would ${await sftp.exists(posix.join(dir, name)) ? 'overwrite' : 'create'}: ${name}`);
+      }
       return;
     }
-    if (!exists) await sftp.mkdir(dir, true);
+    for (const folder of new Set(FILES.map(name => posix.join(dir, posix.dirname(name))))) {
+      if (!(await sftp.exists(folder))) await sftp.mkdir(folder, true);
+    }
     for (const name of FILES) {
       await sftp.put(local(name), posix.join(dir, name));
       console.log(`Uploaded ${name}`);
