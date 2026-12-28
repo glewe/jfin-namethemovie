@@ -65,7 +65,7 @@
         <div id="turn" role="status"></div>
       </div>
       <div class="screen">
-        <div id="frame"></div>
+        <div id="frame" role="button" tabindex="0" aria-label="Enlarge picture"></div>
         <div id="veil">Acquiring signal</div>
       </div>
     </section>
@@ -104,7 +104,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const DEV = 'name-the-movie-' + Math.random().toString(36).slice(2, 10);
-let base, tok, uid, pool = [], players = [], turn = 0, roundNo = 0, answered = false;
+let base, tok, uid, pool = [], players = [], turn = 0, roundNo = 0, answered = false, enlarged = false;
 const STORE = 'name-the-movie-players';
 
 function hdr() {
@@ -272,6 +272,7 @@ function announce() {
 }
 
 function round() {
+  enlarge(false);
   answered = false;
   const id = ++roundNo;
   if (id > 1) $('fb').textContent = '';
@@ -326,6 +327,22 @@ function round() {
   });
 }
 
+// Click (or Enter/Space) the still to enlarge it full-screen; click again or Escape to shrink.
+// Helpful on large TVs and high DPI scaling where the picture looks small.
+function enlarge(yes) {
+  enlarged = yes;
+  $('frame').classList.toggle('enlarged', yes);
+  document.body.classList.toggle('frame-enlarged', yes);
+}
+
+$('frame').onclick = () => enlarge(!enlarged);
+$('frame').onkeydown = e => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    enlarge(!enlarged);
+  }
+};
+
 function answer(correct, cur, button) {
   if (answered) return;
   answered = true;
@@ -357,6 +374,10 @@ $('next').onclick = next;
 
 document.addEventListener('keydown', e => {
   if ($('game').hidden || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (enlarged) {
+    if (e.key === 'Escape') { e.preventDefault(); enlarge(false); }
+    return;
+  }
   if (e.key >= '1' && e.key <= '6') {
     $('choices').children[e.key - 1]?.click();
   } else if (e.key === 'Enter' && answered && e.target !== $('endgame')) {

@@ -146,7 +146,15 @@ input:focus-visible, button:focus-visible { outline: 2px solid rgb(var(--bh-cyan
 /* The height limit keeps still, choices and button on one screen */
 .screen { position: relative; display: grid; place-items: center; margin: 0 auto; width: min(100%, calc((100vh - 28rem) * 16 / 9)); min-width: min(100%, 24rem); aspect-ratio: 16 / 9; }
 /* Fits any still into the 16:9 box, so the buttons below never move */
-#frame { width: min(100%, calc(var(--ratio, 1.778) * 56.25%)); background-color: #000; background-repeat: no-repeat; }
+#frame { width: min(100%, calc(var(--ratio, 1.778) * 56.25%)); background-color: #000; background-repeat: no-repeat; cursor: zoom-in; }
+/* Click to enlarge: the still fills the viewport. One tile is maximized, never cropped. */
+#frame.enlarged {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  cursor: zoom-out;
+}
+body.frame-enlarged { overflow: hidden; }
 
 .feedhead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.3rem 1rem; margin-bottom: 0.7rem; }
 .feedhead h2 { margin: 0; }
